@@ -156,6 +156,9 @@ def run_task(prompt: str, model: str = DEFAULT_MODEL, provider: str = DEFAULT_PR
              skills: list[str] | None = None, toolsets: list[str] | None = None,
              yolo: bool = True) -> int:
     """Invoke Hermes for a single task and stream output. Returns exit code."""
+    # Honor an env override only when the caller did NOT pick an explicit model.
+    if model == DEFAULT_MODEL and os.environ.get("AGENT_MODEL"):
+        model = os.environ["AGENT_MODEL"]
     hermes = find_hermes()
     cmd = [hermes, "-z", prompt, "-m", model, "--provider", provider]
     if toolsets:
@@ -175,6 +178,9 @@ def run_skill(skill: str, model: str = DEFAULT_MODEL, provider: str = DEFAULT_PR
     if not (skill_path / "SKILL.md").exists():
         log(f"Unknown skill '{skill}'. Available: {available_skills()}")
         return 2
+    # Honor an env override only when the caller did NOT pick an explicit model.
+    if model == DEFAULT_MODEL and os.environ.get("AGENT_MODEL"):
+        model = os.environ["AGENT_MODEL"]
     # Load the skill's own intro as the task prompt seed.
     skill_md = (skill_path / "SKILL.md").read_text()
     # The first non-empty, non-frontmatter line makes a good seed instruction.
