@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local agent state (never commit)
+.state/
+*.log
+agents.json
+sessions/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets — the whole point is local/no-token, but be safe
+.env
+secrets.yaml
+*.key

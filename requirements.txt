@@ -1,0 +1,17 @@
+# Krishipurna Autonomous Agent — dependencies
+#
+# The agent itself is a thin Python wrapper (stdlib only) around Hermes Agent,
+# which does the heavy lifting. So there are almost no Python deps.
+#
+# The real prerequisites are system-level:
+#   1. Hermes Agent  (https://github.com/NousResearch/hermes-agent)
+#         pip install hermes-agent
+#   2. Ollama         (https://ollama.com)  — local model server, no API key
+#         curl -fsSL https://ollama.com/install.sh | sh
+#         ollama serve
+#         ollama pull qwen3:8b
+#
+# Optional (only if you want the autonomy daemon to also push summaries to chat):
+#   requests>=2.28
+
+# No strict Python package requirements; the launcher uses only the stdlib.

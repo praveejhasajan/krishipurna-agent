@@ -1,0 +1,59 @@
+# Krishipurna Agent — Hermes config for 100% local, token-free operation.
+#
+# Merge these keys into your Hermes config (~/.hermes/config.yaml), OR run
+# `python3 agent.py setup` which writes them for you.
+#
+# The key idea: declare a `custom_providers` entry pointing at your LOCAL Ollama
+# server (OpenAI-compatible API at http://localhost:11434/v1). Declaring the
+# model IDs lets Hermes accept them without an API key or cloud lookup.
+#
+# Prereqs:
+#   ollama serve                                  # start local Ollama
+#   ollama pull qwen3:8b                          # or llama3.2 / gemma4
+#
+# Then invoke with:  hermes -z "..." -m qwen3:8b --provider custom:ollama-local
+
+custom_providers:
+  - name: ollama-local
+    base_url: http://localhost:11434/v1
+    api_mode: chat_completions
+    # Declared model IDs — Hermes accepts these without a remote /v1/models check.
+    # context_length is set above Hermes' 64K minimum so local models are accepted.
+    # qwen3:8b-128k is a Modelfile variant with PARAMETER num_ctx 131072
+    # (the default qwen3:8b ships with only 40,960 runtime context, which
+    #  Hermes rejects). Create it once with:
+    #    echo 'FROM qwen3:8b\nPARAMETER num_ctx 131072' > /tmp/M; ollama create qwen3:8b-128k -f /tmp/M
+    model: qwen3:8b-128k
+    models:
+      qwen3:8b-128k:
+        context_length: 131072
+      qwen3:8b:
+        context_length: 131072
+      qwen3:latest:
+        context_length: 131072
+      qwen3-64k:latest:
+        context_length: 131072
+      llama3.2:latest:
+        context_length: 131072
+      gemma4:latest:
+        context_length: 131072
+
+# Default model/provider so plain `hermes` calls also stay local.
+model:
+  provider: custom:ollama-local
+  default: qwen3:8b-128k
+  base_url: http://localhost:11434/v1
+  api_mode: chat_completions
+
+# Toolsets the autonomous agent is permitted to use.
+toolsets:
+  - web
+  - terminal
+  - file
+  - delegation
+
+agent:
+  max_turns: 80
+  tool_use_enforcement: auto
+  task_completion_guidance: true
+  verify_on_stop: false
