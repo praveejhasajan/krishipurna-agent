@@ -87,11 +87,13 @@ def find_hermes() -> str:
     return path
 
 
-def check_hardware() -> bool:
-    """Warn (not block) if RAM is too low to host a 64K-context 8B model.
+def check_hardware() -> tuple[bool, str]:
+    """Decide the best local model for this box.
 
-    Hermes Agent requires >=64K context for agentic tool use. An 8B model at
-    64K context needs ~16GB RAM on CPU. Returns True if the box looks viable.
+    Hermes normally needs >=64K context (an 8B model @64K needs ~16GB RAM).
+    On low-RAM boxes we instead use a small model (llama3.2:latest, ~4K ctx,
+    ~2GB) which works once the local MINIMUM_CONTEXT_LENGTH floor is lowered
+    (see README "Hardware" / model_metadata.py patch). Returns (ok, model).
     """
     try:
         with open("/proc/meminfo") as f:
@@ -101,19 +103,19 @@ def check_hardware() -> bool:
         total_kb = int(mem.get("MemTotal", "0").strip().split()[0])
         total_gb = total_kb / (1024 ** 2)
     except Exception:
-        return True  # unknown — let Ollama fail with a clear message if so
+        return True, DEFAULT_MODEL  # unknown — let Ollama fail with a clear msg
 
     if total_gb < MIN_RAM_GB_FOR_64K:
+        small = "llama3.2:latest"
         log(
-            f"WARNING: only {total_gb:.1f} GB RAM detected. Hermes needs >=64K "
-            f"context (>=~16GB RAM for an 8B model on CPU). Inference will likely "
-            f"OOM-kill. Options: (a) run on a >=16GB / GPU machine, or "
-            f"(b) export AGENT_MODEL=llama3.2:latest AND set "
-            f"OLLAMA_CONTEXT_LENGTH=65536 before `ollama serve` — still needs "
-            f"~5GB and is only borderline usable. See README 'Hardware'."
+            f"INFO: only {total_gb:.1f} GB RAM. Auto-selecting '{small}' "
+            f"(small, fits in RAM). NOTE: requires the local Hermes "
+            f"MINIMUM_CONTEXT_LENGTH floor to be lowered to 4096 "
+            f"(see README 'Hardware'). For full 64K agentic use, run on "
+            f">=16GB RAM / GPU with qwen3:8b-128k."
         )
-        return False
-    return True
+        return False, small
+    return True, DEFAULT_MODEL
 
 
 def ensure_ollama() -> None:
@@ -312,15 +314,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "setup":
         return setup_config()
     if args.cmd == "run":
-        check_hardware()
+        _ok, model = check_hardware()
+        if args.model == DEFAULT_MODEL and model != DEFAULT_MODEL:
+            args.model = model  # auto-downsize on low-RAM box
         ensure_ollama()
         return run_task(args.prompt, model=args.model, provider=args.provider)
     if args.cmd == "skill":
-        check_hardware()
+        _ok, model = check_hardware()
+        if args.model == DEFAULT_MODEL and model != DEFAULT_MODEL:
+            args.model = model
         ensure_ollama()
         return run_skill(args.name, model=args.model)
     if args.cmd == "daemon":
-        check_hardware()
+        _ok, model = check_hardware()
+        if model != DEFAULT_MODEL:
+            os.environ["AGENT_MODEL"] = model  # daemon uses smallest viable
         ensure_ollama()
         return daemon(once=getattr(args, "once", False))
     return 1
